@@ -239,10 +239,10 @@
       for (let x = 0; x < S; x++) {
         const low = fbm(n1, x / 68, y / 68, 3) - 0.5;
         const mid = n2(x / 18, y / 18) - 0.5;
-        const fine = (n3(x / 5, y / 5) - 0.5) * 0.6;
+        const fine = (n3(x / 7, y / 7) - 0.5) * 0.18;
         const veinWave = Math.abs(Math.sin((x * 0.025) + n4(x / 40, y / 40) * 4.5));
-        const vein = veinWave < 0.032 ? (0.032 - veinWave) * 16 : 0;
-        const pore = smooth(clamp((n2(x / 4.5 + 31, y / 4.5 + 17) - 0.74) / 0.2, 0, 1)) * 0.45;
+        const vein = 0;
+        const pore = 0;
         const crease = Math.abs(Math.sin((y / S) * Math.PI * 24 + low * 3.5)) > 0.985 ? 1 : 0;
         const k = 1 + low * 0.09 + mid * 0.045 + fine * 0.07 - pore * 0.1 - crease * 0.07;
         const blush = Math.max(0, n4(x / 55 + 9, y / 55 + 3) - 0.55);
@@ -278,7 +278,7 @@
       color: 0xffffff,
       map: t.map,
       bumpMap: t.bump,
-      bumpScale: 0.22,
+      bumpScale: 0.06,
       roughnessMap: t.rough,
       roughness: 0.72,
       metalness: 0,
@@ -1078,7 +1078,7 @@
       s.stroke();
     }
 
-    let idx = 0, lines = [], total = 0, chars = 0, hold = 0, lastKey = "", minuteKey = -1;
+    let typed = 0, idx = 0, lines = [], total = 0, chars = 0, hold = 0, lastKey = "", minuteKey = -1;
 
     function load(i) {
       lines = SNIPPETS[i].map((t) => ({ text: t, tokens: tokenize(t) }));
@@ -1170,6 +1170,11 @@
           hold = 3;
         }
       }
+      if (api.onType && Math.floor(chars) > typed) {
+        const full = lines.map((l) => l.text).join("\n");
+        for (let i = typed; i < Math.floor(chars); i++) if (!(full[i] === " " && full[i - 1] === " ")) api.onType(full[i]);
+      }
+      typed = Math.floor(chars);
       const k = `${Math.floor(chars)}|${Math.floor(now * 1.8) % 2}|${idx}|${m}`;
       if (k !== lastKey) {
         lastKey = k;
@@ -1177,9 +1182,10 @@
       }
     }
 
+    const api = { texture: tex, update, onType: null };
     drawWindow();
     update(0, 0);
-    return { texture: tex, update };
+    return api;
   }
 
   /* ------------------------------------------------------------------
@@ -1337,7 +1343,7 @@
 
   function buildKeyboard() {
     const kb = new T.Group();
-    kb.position.set(KEYBOARD_POS.x, KEYBOARD_POS.y, KEYBOARD_POS.z);
+    kb.position.set(KEYBOARD_POS.x + 0.2, KEYBOARD_POS.y, KEYBOARD_POS.z);
     kb.rotation.x = -0.025;
     scene.add(kb);
 
@@ -1356,71 +1362,75 @@
     kb.add(plate);
     shadowed(base);
 
-    const keyW = 0.165, keyD = 0.155, gap = 0.018;
-    const pitchX = keyW + gap, pitchZ = keyD + gap;
-    const keys = [];
-    const geoCache = {};
+    const U = 0.158, GAP = 0.016, X0 = -9.125 * U;
+    const keys = [], charKey = {}, geoCache = {};
     const keyGeo = (w, h, d) => {
-      const id = `${w.toFixed(3)}|${h}|${d}`;
+      const id = `${w.toFixed(3)}|${h}|${d.toFixed(3)}`;
       return geoCache[id] || (geoCache[id] = keycapGeometry(w, h, d));
     };
-
-    function addKey(x, z, w, h, mat, y, ch) {
-      const mesh = new T.Mesh(keyGeo(w, h, keyD), mat);
+    const legend = (text, dark) => {
+      const [kc, kg] = makeCanvas(128, 128);
+      kg.fillStyle = dark ? "#d7dce4" : "#171c25";
+      kg.textAlign = "center";
+      kg.textBaseline = "middle";
+      const parts = text.split("|");
+      parts.forEach((p, n) => {
+        kg.font = `600 ${p.length > 2 ? 32 : parts.length > 1 ? 40 : 52}px "Helvetica Neue",Arial,sans-serif`;
+        kg.fillText(p, 64, parts.length > 1 ? 40 + n * 50 : 64, 118);
+      });
+      const t = srgb(new T.CanvasTexture(kc));
+      t.anisotropy = maxAniso;
+      return t;
+    };
+    function addKey(u, row, wu, du, text, mat, chars) {
+      const w = wu * U - GAP, d = du * U - GAP, h = 0.065, y = 0.17;
+      const x = X0 + (u + wu / 2) * U, z = -0.495 + (row + du / 2) * U;
+      const mesh = new T.Mesh(keyGeo(w, h, d), mat);
       mesh.position.set(x, y, z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = mesh.receiveShadow = true;
       kb.add(mesh);
       let label = null;
-      if (ch) {
-        const [kc, kg] = makeCanvas(128, 128);
-        kg.fillStyle = mat === MAT.keyDark ? "#d7dce4" : "#171c25";
-        kg.font = '600 50px "Helvetica Neue",Arial,sans-serif';
-        kg.textAlign = "center";
-        kg.textBaseline = "middle";
-        kg.fillText(ch, 64, 64);
-        const kt = srgb(new T.CanvasTexture(kc));
-        kt.anisotropy = maxAniso;
-        label = new T.Mesh(
-          new T.PlaneGeometry(w * 0.72, keyD * 0.72),
-          new T.MeshBasicMaterial({ map: kt, transparent: true, depthWrite: false })
-        );
+      if (text) {
+        const side = Math.min(w, d) * 0.88;
+        label = new T.Mesh(new T.PlaneGeometry(side, side),
+          new T.MeshBasicMaterial({ map: legend(text, mat !== MAT.key), transparent: true, depthWrite: false }));
         label.rotation.x = -Math.PI / 2;
         label.position.set(x, y + h / 2 + 0.001, z);
         kb.add(label);
       }
-      const k = { mesh, label, x, z, baseY: y, labelY: label ? label.position.y : 0, depth: 0, typing: !!ch };
-      keys.push(k);
-      return k;
+      const i = keys.length;
+      keys.push({ mesh, label, x, z, u: u + wu / 2, baseY: y, labelY: label ? label.position.y : 0, depth: 0, typing: !!chars });
+      [...(chars || "")].forEach((c) => { charKey[c] = i; });
+      return i;
     }
-
-    const rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
-    const rowOffsets = [0, 0.08, 0.19];
-    const EDGE = 1.4;
-
-    function addRow(str, z, offset, mat, h, y) {
-      const totalW = str.length * pitchX - gap;
-      const startX = -totalW / 2 + offset;
-      for (let i = 0; i < str.length; i++) addKey(startX + i * pitchX, z, keyW, h, mat, y, str[i]);
-      const endX = startX + totalW;
-      const lw = startX - gap + EDGE, rw = EDGE - (endX + gap);
-      if (lw > 0.1) addKey(-EDGE + lw / 2, z, lw, h, MAT.keyDark, y, null);
-      if (rw > 0.1) addKey(EDGE - rw / 2, z, rw, h, MAT.keyDark, y, null);
-    }
-
-    addRow("1234567890", -2 * pitchZ, 0, MAT.keyDark, 0.06, 0.165);
-    rows.forEach((row, ri) => addRow(row, (ri - 1) * pitchZ, rowOffsets[ri], MAT.key, 0.065, 0.17));
-
-    const space = addKey(0, 2 * pitchZ, 0.82, 0.065, MAT.keyAccent, 0.17, null);
-    const sideW = 0.5;
-    addKey(-0.41 - gap - sideW / 2 - 0.2, 2 * pitchZ, sideW, 0.065, MAT.keyDark, 0.17, null);
-    addKey(0.41 + gap + sideW / 2 + 0.2, 2 * pitchZ, sideW, 0.065, MAT.keyDark, 0.17, null);
-    const spaceIndex = keys.indexOf(space);
+    // [légende, largeur, caractères produits]
+    const line = (u, row, list, mat) => list.forEach(([t, w, c, m]) => {
+      if (t !== null) addKey(u, row, w, 1, t, m || mat, c);
+      u += w;
+    });
+    const D = MAT.keyDark;
+    line(0, 0, [["Échap", 1], [null, 0.67], ["F1", 1], ["F2", 1], ["F3", 1], ["F4", 1], [null, 0.665], ["F5", 1], ["F6", 1], ["F7", 1], ["F8", 1], [null, 0.665], ["F9", 1], ["F10", 1], ["F11", 1], ["F12", 1], [null, 0.25], ["Impr", 1], ["Arrêt", 1], ["Pause", 1]], D);
+    line(0, 1.25, [["²", 1, "²"], ["1|&", 1, "&1"], ["2|é", 1, "é2~"], ['3|"', 1, '"3#'], ["4|'", 1, "'4{"], ["5|(", 1, "(5["], ["6|-", 1, "-6|"], ["7|è", 1, "è7`"], ["8|_", 1, "_8\\"], ["9|ç", 1, "ç9^"], ["0|à", 1, "à0@"], ["°|)", 1, ")]°"], ["+|=", 1, "=+}"], ["⌫", 2, "", D], [null, 0.25], ["Inser", 1, "", D], ["↖", 1, "", D], ["⇞", 1, "", D]], MAT.key);
+    const letters = (str) => [...str].map((c) => [c.toUpperCase(), 1, c + c.toUpperCase()]);
+    line(0, 2.25, [["Tab ⇥", 1.5, "", D], ...letters("azertyuiop"), ["^", 1, "^¨"], ["$", 1, "$¤"]], MAT.key);
+    addKey(13.5, 2.25, 1.5, 2, "↵", D, "\n");
+    line(15.25, 2.25, [["Suppr", 1], ["Fin", 1], ["⇟", 1]], D);
+    line(0, 3.25, [["Verr Maj", 1.5, "", D], ...letters("qsdfghjklm"), ["%|ù", 1, "ù%"], ["µ|*", 1, "*µ"]], MAT.key);
+    const lShift = addKey(0, 4.25, 1.25, 1, "⇧", D);
+    line(1.25, 4.25, [[">|<", 1, "<>"], ...letters("wxcvbn"), ["?|,", 1, ",?"], [".|;", 1, ";."], ["/|:", 1, ":/"], ["§|!", 1, "!§"]], MAT.key);
+    const rShift = addKey(12.25, 4.25, 2.75, 1, "⇧", D);
+    addKey(16.25, 4.25, 1, 1, "↑", D);
+    line(0, 5.25, [["Ctrl", 1.25], ["⊞", 1.25], ["Alt", 1.25]], D);
+    const spaceIndex = addKey(3.75, 5.25, 6.25, 1, "", MAT.keyAccent, " ");
+    line(10, 5.25, [["Alt Gr", 1.25], ["⊞", 1.25], ["☰", 1.25], ["Ctrl", 1.25], [null, 0.25], ["←", 1], ["↓", 1], ["→", 1]], D);
 
     let active = [];
     return {
       group: kb,
       keys,
+      charKey,
+      lShift,
+      rShift,
       spaceIndex,
       press(i) {
         const k = keys[i];
@@ -2530,7 +2540,8 @@
 
     const CW = 512, CH = 1048;
     const face = (draw, y, opacity) => {
-      const [c, g] = makeCanvas(CW, CH);
+      const [c, g] = makeCanvas(CW * 1.5, CH * 1.5);
+      g.scale(1.5, 1.5);
       draw(g);
       const tex = srgb(new T.CanvasTexture(c));
       tex.anisotropy = maxAniso;
@@ -2550,25 +2561,60 @@
       g.fillStyle = "#000";
       rr(g, 181, 22, 150, 42, 21);
       g.fill();
+      const UI = '-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif';
+      const now = new Date();
+      g.fillStyle = g.strokeStyle = "#fff";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `600 128px ${UI}`;
+      g.fillText(now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }), CW / 2, 190);
+      g.font = `500 30px ${UI}`;
+      g.fillText(now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }), CW / 2, 280);
+      [8, 13, 18, 23].forEach((hh, i) => g.fillRect(352 + i * 9, 55 - hh, 6, hh));
+      g.lineWidth = 3.5;
+      [6, 13, 20].forEach((r) => { g.beginPath(); g.arc(410, 54, r, -Math.PI * 0.75, -Math.PI * 0.25); g.stroke(); });
+      g.lineWidth = 2;
+      rr(g, 434, 33, 44, 22, 6);
+      g.stroke();
+      rr(g, 437, 36, 30, 16, 3);
+      g.fill();
+      g.fillRect(480, 40, 3, 8);
+      [96, CW - 96].forEach((x) => {
+        g.fillStyle = "rgba(255,255,255,0.18)";
+        g.beginPath();
+        g.arc(x, 940, 48, 0, Math.PI * 2);
+        g.fill();
+      });
+      g.fillStyle = "#fff";
+      g.beginPath();
+      [[82, 916], [110, 916], [104, 934], [104, 964], [88, 964], [88, 934]].forEach(([x, y]) => g.lineTo(x, y));
+      g.fill();
+      rr(g, 390, 926, 52, 34, 8);
+      g.fill();
+      g.fillRect(404, 919, 22, 9);
+      g.fillStyle = "#1a2033";
+      g.beginPath();
+      g.arc(416, 943, 10, 0, Math.PI * 2);
+      g.fill();
     }, -D / 2 - 0.001, 1);
     wall.material.color.setScalar(0);
     const note = face((g) => {
       const UI = '-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif';
       g.fillStyle = "rgba(44,48,60,0.88)";
-      rr(g, 30, 220, CW - 60, 196, 38);
+      rr(g, 30, 340, CW - 60, 196, 38);
       g.fill();
       g.fillStyle = "#34c759";
-      rr(g, 52, 244, 40, 40, 10);
+      rr(g, 52, 364, 40, 40, 10);
       g.fill();
       g.fillStyle = "#fff";
       g.beginPath();
-      g.ellipse(72, 263, 13, 11, 0, 0, Math.PI * 2);
+      g.ellipse(72, 383, 13, 11, 0, 0, Math.PI * 2);
       g.fill();
       g.textBaseline = "middle";
       g.font = `700 34px ${UI}`;
-      g.fillText("Numero Inconnu", 106, 265, CW - 160);
+      g.fillText("Numero Inconnu", 106, 385, CW - 160);
       g.font = `400 30px ${UI}`;
-      let line = "", y = 326;
+      let line = "", y = 446;
       "T'es prêt, ils vont entrer dans ton mode ?".split(" ").forEach((word) => {
         const next = line ? line + " " + word : word;
         if (line && g.measureText(next).width > CW - 108) {
@@ -2600,58 +2646,53 @@
     // poses : posé -> basculé (les doigts passent dessous) -> lecture
     const X_AXIS = new T.Vector3(1, 0, 0), Y_AXIS = new T.Vector3(0, 1, 0);
     const flat = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI);
-    const tilted = new T.Quaternion().setFromAxisAngle(X_AXIS, -0.45).multiply(flat);
-    const reading = new T.Quaternion().setFromAxisAngle(Y_AXIS, 0.35)
+    const upright = new T.Quaternion().setFromAxisAngle(X_AXIS, Math.PI / 2).multiply(flat);
+    const reading = new T.Quaternion().setFromAxisAngle(Y_AXIS, 0.3)
       .multiply(new T.Quaternion().setFromAxisAngle(X_AXIS, 1.37)).multiply(flat);
     const pRest = new T.Vector3(X, Y1, Z);
-    const pTilt = new T.Vector3(X, Y1 + 0.2, Z - 0.04);
     const pRead = new T.Vector3(-0.78, 0.95, 1.55);
-    const GRIP = new T.Vector3(0, -0.095, -0.55); // téléphone vu depuis la main
+    // pose de la main exprimée dans le repère du téléphone
+    const inverseUp = upright.clone().invert();
+    const GRIP_Q = inverseUp.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 2));
+    const GRIP = new T.Vector3(-0.275, -0.18, 0.17).applyQuaternion(inverseUp);
 
     const h = hands[0];
     scene.updateMatrixWorld(true);
     const elbowRest = h.elbow.getWorldPosition(new T.Vector3());
-    const armPos = h.arm.position.clone();
-    const armQ = h.arm.quaternion.clone();
+    const armQ = new T.Quaternion();
     const wristLocal = h.arm.children[1].position.clone();
     const palmWrist = new T.Vector3(0, 0, 0.25);
-    const wristRest = wristLocal.clone().applyQuaternion(armQ).add(armPos);
-    const restDir = wristRest.clone().sub(elbowRest).normalize();
+    const wristRest = new T.Vector3(), restDir = new T.Vector3();
+    const thumbRoot = h.thumb.joints[0].parent, thumbRest = thumbRoot.quaternion.clone(), straight = new T.Quaternion();
     const pPos = new T.Vector3(), pQ = new T.Quaternion(), qHand = new T.Quaternion(), qRest = new T.Quaternion();
     const wrist = new T.Vector3(), hand = new T.Vector3(), dir = new T.Vector3(), aim = new T.Quaternion(), inv = new T.Quaternion();
-    const curl = [0.04, -0.06, -0.08];
-    const thumbGrip = [-0.75, 0, 0.12];
+    const curl = [-1.5, -0.05, -0.05];
+    const thumbGrip = [0, 0, 0];
     let released = true;
 
     return {
       update(k) {
         const step = (from, len) => smooth(clamp((k - from) / len, 0, 1));
         const on = step(0.02, 0.08), msg = step(0.08, 0.08);
-        const w = step(0.2, 0.16) - step(0.82, 0.18);
-        const tilt = step(0.35, 0.08) - step(0.78, 0.08);
-        const lift = step(0.43, 0.11) - step(0.66, 0.12);
+        const w = step(0.2, 0.15) - step(0.85, 0.15);
+        const lift = step(0.37, 0.15) - step(0.66, 0.16);
+        const g = step(0.27, 0.09) - step(0.83, 0.09);
         wall.material.color.setScalar(on);
         note.material.opacity = msg;
         note.position.z = (1 - msg) * 0.03;
 
-        if (lift > 0) {
-          phone.position.lerpVectors(pTilt, pRead, lift);
-          phone.quaternion.slerpQuaternions(tilted, reading, lift);
-        } else {
-          phone.position.lerpVectors(pRest, pTilt, tilt);
-          phone.quaternion.slerpQuaternions(flat, tilted, tilt);
-        }
+        phone.position.lerpVectors(pRest, pRead, lift);
+        phone.position.y += Math.sin(Math.PI * lift) * 0.12;
+        phone.quaternion.slerpQuaternions(flat, reading, lift);
         glow.intensity = (PHYS ? 0.3 : 0.12) * on;
         glow.position.copy(phone.position).y += 0.3;
-        contact.material.opacity = 1 - tilt;
+        contact.material.opacity = 1 - clamp(lift * 4, 0, 1);
 
         h.busy = w > 0;
         if (w <= 0) {
           if (!released) {
             released = true;
-            h.arm.position.x = armPos.x;
-            h.arm.position.z = armPos.z;
-            h.arm.quaternion.copy(armQ);
+            thumbRoot.quaternion.copy(thumbRest);
             h.hand.position.set(0, 0, 0);
             h.hand.rotation.set(HAND.pitch, 0, 0);
           }
@@ -2659,20 +2700,23 @@
         }
         released = false;
 
-        // pose visée : la main épouse exactement la pose du téléphone
-        pPos.copy(lift > 0 ? phone.position : pTilt);
-        pQ.copy(lift > 0 ? phone.quaternion : tilted);
+        // pose visée : la main reste solidaire du téléphone
         deskGroup.updateMatrixWorld();
-        pPos.applyMatrix4(deskGroup.matrixWorld);
-        pQ.premultiply(deskGroup.quaternion);
-        hand.copy(GRIP).applyQuaternion(pQ).negate().add(pPos);
+        pPos.copy(phone.position).applyMatrix4(deskGroup.matrixWorld);
+        pQ.copy(phone.quaternion).premultiply(deskGroup.quaternion);
+        hand.copy(GRIP).applyQuaternion(pQ).add(pPos);
+        pQ.multiply(GRIP_Q);
         wrist.copy(palmWrist).applyQuaternion(pQ).add(hand);
+        armQ.copy(h.arm.quaternion);
+        wristRest.copy(wristLocal).applyQuaternion(armQ).add(h.arm.position);
+        restDir.copy(wristRest).sub(elbowRest).normalize();
 
         // mélange depuis la position de frappe
         qRest.setFromEuler(h.hand.rotation.set(HAND.pitch, 0, 0)).premultiply(armQ);
         qHand.slerpQuaternions(qRest, pQ, w);
         wrist.lerpVectors(wristRest, wrist, w);
-        wrist.y += Math.sin(Math.PI * w) * 0.22;
+        wrist.y += Math.sin(Math.PI * w) * 0.24;
+        wrist.x -= Math.sin(Math.PI * w) * 0.12;
 
         // l'avant-bras pivote depuis le coude et se raccorde au poignet
         dir.copy(wrist).sub(elbowRest).normalize();
@@ -2683,9 +2727,12 @@
         h.hand.quaternion.copy(inv).multiply(qHand);
         h.hand.position.copy(palmWrist).applyQuaternion(qHand).negate().add(wrist).sub(h.arm.position).applyQuaternion(inv);
 
-        const grip = w * (0.35 + 0.65 * (step(0.3, 0.08) - step(0.8, 0.08)));
-        h.fingers.forEach((f) => f.joints.forEach((j, i) => { j.rotation.x = lerp(j.rotation.x, curl[i], grip); }));
-        h.thumb.joints.forEach((j, i) => { j.rotation.x = lerp(j.rotation.x, thumbGrip[i], grip); });
+        h.fingers.forEach((f) => f.joints.forEach((j, i) => {
+          j.rotation.x = lerp(j.rotation.x, curl[i], g);
+          if (i === 0) j.rotation.y *= 1 - g;
+        }));
+        h.thumb.joints.forEach((j, i) => { j.rotation.x = lerp(j.rotation.x, thumbGrip[i], g); });
+        thumbRoot.quaternion.slerpQuaternions(thumbRest, straight, w);
       },
     };
   }
@@ -2706,28 +2753,50 @@
   /* ------------------------------------------------------------------
    * 12. ANIMATION DE FRAPPE
    * ------------------------------------------------------------------ */
-  let tapTimer = 0;
-  const FINGER_WEIGHT = [0.9, 1, 0.9, 0.5];
-
-  function scheduleTap() {
-    const h = hands[Math.random() < 0.5 ? 0 : 1];
+  const SHIFTED = /[A-Z0-9?.\/§%µ°+>]/;
+  function typeChar(c) {
+    const ki = keyboard.charKey[c];
+    if (ki === undefined) return;
+    const key = keyboard.keys[ki], isSpace = ki === keyboard.spaceIndex;
+    const left = isSpace ? Math.random() < 0.5 : key.u < 6.6;
+    const h = hands[left ? 0 : 1];
     if (h.busy) return;
-    if (Math.random() < 0.06 && !h.thumb.active) {
-      h.thumb.active = true;
-      h.thumb.phase = 0;
-      h.thumb.pendingKey = keyboard.spaceIndex;
-      return;
+    if (SHIFTED.test(c)) keyboard.press(left ? keyboard.rShift : keyboard.lShift);
+    let f = h.thumb;
+    if (!isSpace) {
+      const fi = left
+        ? key.u < 2.8 ? 3 : key.u < 3.8 ? 2 : key.u < 4.8 ? 1 : 0
+        : key.u < 8.8 ? 0 : key.u < 9.8 ? 1 : key.u < 10.8 ? 2 : 3;
+      f = h.fingers[fi];
+      const dx = keyboard.group.position.x + key.x - ((left ? HAND.xLeft : HAND.xRight) + f.fx);
+      h.tx = clamp(dx, left ? -0.4 : -0.5, left ? 0.25 : 0.2);
+      h.tz = clamp((key.z - 0.07) * 0.5, -0.14, 0.14);
+      f.aim = clamp((h.tx - dx) * 1.4, -0.25, 0.25);
     }
-    let r = Math.random() * 3.3, fi = 0;
-    for (; fi < 3; fi++) {
-      r -= FINGER_WEIGHT[fi];
-      if (r <= 0) break;
-    }
-    const f = h.fingers[fi];
-    if (f.active) return;
+    if (f.pendingKey >= 0) keyboard.press(f.pendingKey);
     f.active = true;
-    f.phase = 0;
-    f.pendingKey = f.keys[(Math.random() * f.keys.length) | 0];
+    f.phase = 0.2;
+    f.pendingKey = ki;
+  }
+  codeScreen.onType = typeChar;
+
+  // la main glisse en pivotant autour du coude (la manche reste raccordée)
+  const Y_UP = new T.Vector3(0, 1, 0), swing = new T.Quaternion();
+  function moveArm(h, dt) {
+    if (!h.base) {
+      scene.updateMatrixWorld(true);
+      h.base = { pos: h.arm.position.clone(), q: h.arm.quaternion.clone(), elbow: h.elbow.getWorldPosition(new T.Vector3()) };
+      h.dx = h.dz = h.tx = h.tz = 0;
+    }
+    const k = 1 - Math.exp(-dt * 8);
+    h.dx += (h.tx - h.dx) * k;
+    h.dz += (h.tz - h.dz) * k;
+    const y = h.arm.position.y, b = h.base;
+    swing.setFromAxisAngle(Y_UP, -Math.atan2(h.dx, b.elbow.z - b.pos.z));
+    h.arm.position.copy(b.pos).sub(b.elbow).applyQuaternion(swing).add(b.elbow);
+    h.arm.position.y = y;
+    h.arm.position.z += h.dz;
+    h.arm.quaternion.copy(swing).multiply(b.q);
   }
 
   function advance(f, dt) {
@@ -2746,11 +2815,6 @@
   }
 
   function animateTyping(dt, t) {
-    tapTimer -= dt;
-    while (tapTimer <= 0) {
-      scheduleTap();
-      tapTimer += 0.085 + Math.random() * 0.19;
-    }
     hands.forEach((h) => {
       let push = 0;
       h.fingers.forEach((f) => {
@@ -2760,6 +2824,7 @@
         f.joints[0].rotation.x = f.base[0] + idle - 0.3 * v;
         f.joints[1].rotation.x = f.base[1] + idle * 0.6 - 0.2 * v;
         f.joints[2].rotation.x = f.base[2] - 0.1 * v;
+        f.joints[0].rotation.y = (f.aim || 0) * v;
       });
       const tv = advance(h.thumb, dt);
       h.thumb.joints[0].rotation.x = h.thumb.base[0] - 0.2 * tv;
@@ -2767,6 +2832,7 @@
       h.thumb.joints[2].rotation.x = h.thumb.base[2];
       h.arm.position.y = HAND.y + Math.sin(t * 1.9 + h.side) * 0.004 - push * 0.006;
       h.hand.rotation.x = HAND.pitch + Math.sin(t * 1.1 + h.side * 2) * 0.01;
+      moveArm(h, dt);
     });
   }
 
