@@ -176,3 +176,32 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+function openVeille() {
+  const modal = document.getElementById("veilleModal");
+  if (!modal) return;
+  // Affiche la fenêtre
+  modal.classList.add("active");
+  // Indique aux lecteurs d'écran que la popup est ouverte
+  modal.setAttribute("aria-hidden", "false");
+  // Empêche le défilement de la page principale
+  document.body.style.overflow = "hidden";
+}
+
+function closeVeille() {
+  const modal = document.getElementById("veilleModal");
+  if (!modal) return;
+  // Masque la fenêtre
+  modal.classList.remove("active");
+  // Met à jour l'accessibilité
+  modal.setAttribute("aria-hidden", "true");
+  // Réactive le défilement du portfolio
+  document.body.style.overflow = "";
+}
+
+document.addEventListener("keydown", function(event) {
+  if (event.key === "Escape") {
+    closeVeille();
+  }
+});
+

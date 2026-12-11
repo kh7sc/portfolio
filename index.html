@@ -165,15 +165,89 @@
 
   <!-- Section Veille Technologique -->
   <section id="veille">
+
     <h2 data-i18n="v_title">Veille Technologique</h2>
+
     <div class="grid">
-      <article class="card reveal">
-        <h3 data-i18n="v2">Green IA</h3>
-        <ul class="chips mono"><li>LLM</li><li>Copilot</li><li>Claude</li></ul>
+
+      
+      <article
+        class="card reveal veille-card"
+        onclick="openVeille()"
+        role="button"
+        tabindex="0"
+        aria-label="Ouvrir le rapport de veille Green IA"
+        onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openVeille(); }"
+      >
+
+        <div class="veille-card-header">
+          <h3 data-i18n="v2">Green IA</h3>
+          <span class="veille-arrow">↗</span>
+        </div>
+
+        <!-- Technologies étudiées -->
+        <ul class="chips mono">
+          <li>LLM</li>
+          <li>Copilot</li>
+          <li>Claude</li>
+        </ul>
+
+        <p class="veille-description">
+          Intelligence artificielle responsable et impact environnemental.
+        </p>
+
+        <div class="veille-card-footer">
+          <span>CONSULTER LE RAPPORT</span>
+          <span>+</span>
+        </div>
+
       </article>
+
     </div>
-    <p class="feeds mono reveal"><span data-i18n="v_feeds">Sources : </span>CERT-FR · Hacker News · MDN Blog · Dev.to</p>
+
+    <!-- Sources de veille -->
+    <p class="feeds mono reveal">
+      <span data-i18n="v_feeds">Sources : </span>
+      CERT-FR · Hacker News · MDN Blog · Dev.to
+    </p>
+
   </section>
+  <!-- pop up -->
+  <div
+    id="veilleModal"
+    class="veille-modal"
+    aria-hidden="true"
+    onclick="if(event.target === this) closeVeille()"
+  >
+
+    <div
+      class="veille-content"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Rapport de veille technologique"
+    >
+
+      <!-- Bouton fermeture -->
+      <button
+        class="veille-close"
+        onclick="closeVeille()"
+        aria-label="Fermer le rapport"
+        type="button"
+      >
+        ×
+      </button>
+
+      <!-- Page HTML indépendante -->
+      <iframe
+        src="veille/rapport.html"
+        class="veille-frame"
+        title="Rapport de veille technologique Green IA"
+        loading="lazy"
+      ></iframe>
+
+    </div>
+
+  </div>
 
   <!-- Section CCF -->
   <section id="ccf">
