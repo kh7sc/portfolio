@@ -1,0 +1,162 @@
+
+/* ==========================================
+   STYLE DU RAPPORT GREEN AI
+========================================== */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 0;
+  background: #ffffff;
+  color: #000000;
+  font-family: Arial, sans-serif;
+  line-height: 1.8;
+}
+
+/* En-tête du rapport */
+.rapport-header {
+  padding: 80px 10% 60px;
+  background: linear-gradient(
+    135deg,
+    #92d473,
+    #9dda7b,
+    #407e5a,
+    #71dd9e,
+    #2eec7d
+  );
+  border-bottom: 1px solid #ffffff;
+}
+
+.rapport-label {
+  color: #202020;
+  font-size: 0.75rem;
+  letter-spacing: 3px;
+}
+
+.rapport-header h1 {
+  margin: 20px 0;
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  line-height: 1.1;
+}
+
+.rapport-header > p:last-child {
+  color: #2b2b2b;
+  max-width: 600px;
+}
+
+/* Contenu principal */
+.rapport-main {
+  width: min(800px, 85%);
+  margin: auto;
+  padding: 50px 0 100px;
+}
+
+/* Sections */
+.rapport-section {
+  position: relative;
+  padding: 35px 0;
+  border-bottom: 1px solid #333;
+}
+
+.section-number {
+  color: #888;
+  font-size: 0.8rem;
+  letter-spacing: 2px;
+}
+
+.rapport-section h2 {
+  margin: 10px 0 20px;
+  font-size: 1.7rem;
+}
+
+.rapport-section p,
+.rapport-section li {
+  color: #000000;
+}
+
+/* Liens */
+.rapport-section a {
+  color: #36aa5d;
+  text-decoration: none;
+}
+
+.rapport-section a:hover {
+  text-decoration: underline;
+}
+
+/* Barre de défilement discrète */
+body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.15) transparent;
+}
+
+body::-webkit-scrollbar {
+  width: 5px;
+}
+
+body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+}
+
+body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+/* Barre de scroll*/
+
+/* ==========================================
+   SCROLLBAR ULTRA DISCRÈTE DU RAPPORT
+========================================== */
+
+/* Firefox */
+html, body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.04) transparent;
+}
+
+/* Chrome, Edge, Safari */
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  width: 3px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.04);
+  border-radius: 20px;
+}
+
+/* Aucun changement au survol */
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
+  background: rgba(255,255,255,0.04);
+}
+
+html::-webkit-scrollbar-thumb:active,
+body::-webkit-scrollbar-thumb:active {
+  background: rgba(255,255,255,0.04);
+}
+
+
+/* Adaptation mobile */
+@media (max-width: 600px) {
+  .rapport-header {
+    padding: 65px 8% 40px;
+  }
+  .rapport-main {
+    width: 84%;
+  }
+  .rapport-section h2 {
+    font-size: 1.4rem;
+  }
+}
