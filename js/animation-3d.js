@@ -244,17 +244,18 @@
         const vein = veinWave < 0.032 ? (0.032 - veinWave) * 16 : 0;
         const pore = smooth(clamp((n2(x / 4.5 + 31, y / 4.5 + 17) - 0.74) / 0.2, 0, 1)) * 0.45;
         const crease = Math.abs(Math.sin((y / S) * Math.PI * 24 + low * 3.5)) > 0.985 ? 1 : 0;
-        const k = 1 + low * 0.18 + mid * 0.08 + fine * 0.06 - pore * 0.15 - crease * 0.1;
-        const warm = 1 + low * 0.14 - vein * 0.25;
+        const k = 1 + low * 0.09 + mid * 0.045 + fine * 0.07 - pore * 0.1 - crease * 0.07;
+        const blush = Math.max(0, n4(x / 55 + 9, y / 55 + 3) - 0.55);
+        const warm = 1 + low * 0.07 + blush * 0.16 - vein * 0.08;
         const i = (y * S + x) * 4;
         img.data[i] = clamp(194 * k * warm, 0, 255);
-        img.data[i + 1] = clamp(124 * k * (1 - vein * 0.08), 0, 255);
-        img.data[i + 2] = clamp(72 * k * (2 - warm) + vein * 22, 0, 255);
+        img.data[i + 1] = clamp(124 * k * (1 - blush * 0.16), 0, 255);
+        img.data[i + 2] = clamp(72 * k * (2 - warm) + vein * 6, 0, 255);
         img.data[i + 3] = 255;
         const b = clamp(128 + fine * 120 + mid * 45 - pore * 90 - crease * 75, 0, 255);
         bimg.data[i] = bimg.data[i + 1] = bimg.data[i + 2] = b;
         bimg.data[i + 3] = 255;
-        const rv = clamp(155 + low * 70 + mid * 30 + crease * 25 - fine * 15, 100, 220);
+        const rv = clamp(160 + low * 40 + mid * 35 + crease * 25 - fine * 30, 120, 210);
         rimg.data[i] = rimg.data[i + 1] = rimg.data[i + 2] = rv;
         rimg.data[i + 3] = 255;
       }
@@ -279,7 +280,7 @@
       bumpMap: t.bump,
       bumpScale: 0.22,
       roughnessMap: t.rough,
-      roughness: 0.86,
+      roughness: 0.72,
       metalness: 0,
       clearcoat: 0.08,
       clearcoatRoughness: 0.48,
@@ -315,60 +316,41 @@
   }
 
   function knitTextures(baseColor, repeatX, repeatY, seed) {
-    const S = 512;
+    const S = 512, COLS = 24, ROWS = 32, TAU = Math.PI * 2;
     const [c, g] = makeCanvas(S, S);
     const [bc, bg] = makeCanvas(S, S);
+    const [rc, rg] = makeCanvas(S, S);
+    const img = g.createImageData(S, S), bimg = bg.createImageData(S, S), rimg = rg.createImageData(S, S);
+    const col = new T.Color(baseColor).getHexString();
+    const base = [0, 2, 4].map((i) => parseInt(col.slice(i, i + 2), 16));
     const r = rng(seed);
-    const col = new T.Color(baseColor);
-    const hex = "#" + col.getHexString();
-
-    g.fillStyle = hex;
-    g.fillRect(0, 0, S, S);
-    bg.fillStyle = "#303030";
-    bg.fillRect(0, 0, S, S);
-
-    const stepX = 16, stepY = 12;
-    bg.lineCap = "round";
-    for (let y = 0; y < S; y += stepY) {
-      for (let x = 0; x < S; x += stepX) {
-        bg.strokeStyle = "#e8e8e8";
-        bg.lineWidth = 3.4;
-        bg.beginPath();
-        bg.moveTo(x + 3, y + 2);
-        bg.lineTo(x + stepX * 0.5 - 1, y + stepY - 2);
-        bg.moveTo(x + stepX - 3, y + 2);
-        bg.lineTo(x + stepX * 0.5 + 1, y + stepY - 2);
-        bg.stroke();
-
-        g.strokeStyle = "rgba(255, 255, 255, 0.08)";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(x + 3, y + 2);
-        g.lineTo(x + stepX * 0.5 - 1, y + stepY - 2);
-        g.stroke();
-
-        g.strokeStyle = "rgba(0, 0, 0, 0.18)";
-        g.lineWidth = 1.6;
-        g.beginPath();
-        g.moveTo(x + stepX * 0.5, y);
-        g.lineTo(x + stepX * 0.5, y + stepY);
-        g.stroke();
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const u = ((x / S) * COLS) % 1, v = (y / S) * ROWS;
+        const h = (0.5 + 0.5 * Math.cos(TAU * (v - Math.abs(u - 0.5) * 0.8))) * (0.55 + 0.45 * Math.sin(Math.PI * u));
+        const low = Math.sin(TAU * ((x / S) * 2 + 0.3 * Math.sin(TAU * (y / S) * 3))) * Math.sin(TAU * (y / S) * 2);
+        const k = 1 + (h - 0.4) * 0.11 + low * 0.025 + (r() - 0.5) * 0.015;
+        const i = (y * S + x) * 4;
+        for (let n = 0; n < 3; n++) {
+          img.data[i + n] = clamp(base[n] * k, 0, 255);
+          bimg.data[i + n] = 70 + h * 150;
+          rimg.data[i + n] = 228 + low * 22 - h * 14;
+        }
+        img.data[i + 3] = bimg.data[i + 3] = rimg.data[i + 3] = 255;
       }
     }
-
-    for (let i = 0; i < 1200; i++) {
-      g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.08)";
-      g.fillRect(r() * S, r() * S, 2, 1);
-    }
-
+    g.putImageData(img, 0, 0);
+    bg.putImageData(bimg, 0, 0);
+    rg.putImageData(rimg, 0, 0);
     const map = srgb(new T.CanvasTexture(c));
     const bump = new T.CanvasTexture(bc);
-    [map, bump].forEach((tx) => {
+    const rough = new T.CanvasTexture(rc);
+    [map, bump, rough].forEach((tx) => {
       tx.wrapS = tx.wrapT = T.RepeatWrapping;
       tx.repeat.set(repeatX, repeatY);
       tx.anisotropy = maxAniso;
     });
-    return { map, bump };
+    return { map, bump, rough };
   }
 
   function weaveTextures(baseColor, repeatX, repeatY, seed, contrast = 0.14) {
@@ -632,11 +614,10 @@
   }
   scene.add(cityLight, cityLight.target);
 
-  const keyCapBump = noiseTexture(128, 42, 5, 55);
   const MAT = {
-    key: std({ color: 0x9aa3b0, roughness: 0.55, metalness: 0.05, bumpMap: keyCapBump, bumpScale: 0.09 }),
-    keyDark: std({ color: 0x232a36, roughness: 0.56, metalness: 0.08, bumpMap: keyCapBump, bumpScale: 0.09 }),
-    keyAccent: std({ color: 0xc9542c, roughness: 0.5, metalness: 0.05, bumpMap: keyCapBump, bumpScale: 0.09 }),
+    key: std({ color: 0xa7adb6, roughness: 0.7, metalness: 0 }),
+    keyDark: std({ color: 0x252b35, roughness: 0.68, metalness: 0 }),
+    keyAccent: std({ color: 0xc9542c, roughness: 0.66, metalness: 0 }),
   };
 
   /* ------------------------------------------------------------------
@@ -1322,6 +1303,38 @@
   /* ------------------------------------------------------------------
    * 8. CLAVIER MÉCANIQUE DÉTAILLÉ
    * ------------------------------------------------------------------ */
+  function keycapGeometry(w, h, d) {
+    const SEG = 5, pos = [], idx = [];
+    const ring = (rw, rd, y) => {
+      const r = Math.min(0.024, rw * 0.25, rd * 0.25);
+      [[1, -1], [-1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], c) => {
+        for (let i = 0; i < SEG; i++) {
+          const a = (c + i / (SEG - 1)) * Math.PI / 2;
+          pos.push(sx * (rw / 2 - r) + Math.cos(a) * r, y, sz * (rd / 2 - r) - Math.sin(a) * r);
+        }
+      });
+    };
+    const t = h / 2;
+    const rings = [[0, 0, -t], [0.004, 0.004, -t + 0.008], [0.022, 0.026, t - 0.007], [0.027, 0.031, t - 0.002], [0.036, 0.04, t]]
+      .map(([iw, id, y]) => [w - iw, d - id, y]);
+    rings.push([(w - 0.04) * 0.72, (d - 0.044) * 0.72, t - 0.0035], [(w - 0.04) * 0.38, (d - 0.044) * 0.38, t - 0.0055]);
+    rings.forEach((a) => ring(...a));
+    const N = SEG * 4;
+    for (let k = 0; k < rings.length - 1; k++)
+      for (let i = 0; i < N; i++) {
+        const a = k * N + i, b = k * N + ((i + 1) % N);
+        idx.push(a, b, b + N, a, b + N, a + N);
+      }
+    const c = pos.length / 3, last = (rings.length - 1) * N;
+    pos.push(0, t - 0.006, 0);
+    for (let i = 0; i < N; i++) idx.push(last + i, last + ((i + 1) % N), c);
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+
   function buildKeyboard() {
     const kb = new T.Group();
     kb.position.set(KEYBOARD_POS.x, KEYBOARD_POS.y, KEYBOARD_POS.z);
@@ -1337,7 +1350,7 @@
 
     const plate = new T.Mesh(
       roundedBox(2.9, 0.025, 1.0, 0.035),
-      std({ color: 0x56606e, metalness: 0.6, roughness: 0.38 })
+      std({ color: 0x12151b, metalness: 0.45, roughness: 0.55 })
     );
     plate.position.y = 0.12;
     kb.add(plate);
@@ -1349,7 +1362,7 @@
     const geoCache = {};
     const keyGeo = (w, h, d) => {
       const id = `${w.toFixed(3)}|${h}|${d}`;
-      return geoCache[id] || (geoCache[id] = roundedBox(w, h, d, 0.018));
+      return geoCache[id] || (geoCache[id] = keycapGeometry(w, h, d));
     };
 
     function addKey(x, z, w, h, mat, y, ch) {
@@ -1361,8 +1374,8 @@
       let label = null;
       if (ch) {
         const [kc, kg] = makeCanvas(128, 128);
-        kg.fillStyle = "#11161f";
-        kg.font = "bold 56px monospace";
+        kg.fillStyle = mat === MAT.keyDark ? "#d7dce4" : "#171c25";
+        kg.font = '600 50px "Helvetica Neue",Arial,sans-serif';
         kg.textAlign = "center";
         kg.textBaseline = "middle";
         kg.fillText(ch, 64, 64);
@@ -1420,8 +1433,8 @@
         active = active.filter((i) => {
           const k = keys[i];
           k.depth = Math.max(0, k.depth - dt * 6);
-          k.mesh.position.y = k.baseY - 0.03 * k.depth;
-          if (k.label) k.label.position.y = k.labelY - 0.03 * k.depth;
+          k.mesh.position.y = k.baseY - 0.018 * k.depth;
+          if (k.label) k.label.position.y = k.labelY - 0.018 * k.depth;
           return k.depth > 0;
         });
       },
@@ -1475,7 +1488,7 @@
       const knuckle = new T.Mesh(new T.SphereGeometry(radii[i] * 1.02, rs, rsV), jointSkin);
       knuckle.scale.y = 0.9;
       j.add(knuckle);
-      const crease = new T.Mesh(new T.TorusGeometry(radii[i] * 0.96, radii[i] * 0.025, 6, rs), jointSkin);
+      const crease = new T.Mesh(new T.TorusGeometry(radii[i] * 0.96, radii[i] * 0.012, 6, rs), jointSkin);
       crease.position.set(0, radii[i] * 0.1, 0);
       crease.scale.set(1, 0.55, 1.35);
       j.add(crease);
@@ -1539,24 +1552,24 @@
 
     const rs = Q.radial + 4;
     const skinLen = 0.46;
-    const skinGeo = new T.CylinderGeometry(0.118, 0.1, skinLen, rs, 1);
+    const skinGeo = new T.CylinderGeometry(0.108, 0.09, skinLen, rs, 1);
     skinGeo.rotateX(Math.PI / 2);
     skinGeo.translate(0, 0, skinLen / 2);
     fore.add(new T.Mesh(skinGeo, mats.skin));
 
     const sleeveStart = 0.4, sleeveLen = 1.2;
-    const sleeveGeo = new T.CylinderGeometry(0.19, 0.14, sleeveLen, rs + 4, 1, true);
+    const sleeveGeo = new T.CylinderGeometry(0.168, 0.13, sleeveLen, rs + 4, 1, true);
     sleeveGeo.rotateX(Math.PI / 2);
     sleeveGeo.translate(0, 0, sleeveStart + sleeveLen / 2);
     const sleeve = new T.Mesh(sleeveGeo, mats.sleeve);
     sleeve.material.side = T.DoubleSide;
     fore.add(sleeve);
-    const cuff = new T.Mesh(new T.TorusGeometry(0.142, 0.026, 8, rs + 8), mats.cuff);
+    const cuff = new T.Mesh(new T.TorusGeometry(0.132, 0.022, 8, rs + 8), mats.cuff);
     cuff.position.z = sleeveStart;
     fore.add(cuff);
 
     const elbowZ = sleeveStart + sleeveLen;
-    const elbow = new T.Mesh(new T.SphereGeometry(0.19, rs, rsHalf(rs)), mats.sleeve);
+    const elbow = new T.Mesh(new T.SphereGeometry(0.168, rs, rsHalf(rs)), mats.sleeve);
     elbow.position.z = elbowZ;
     fore.add(elbow);
     const upper = new T.Group();
@@ -1564,7 +1577,7 @@
     upper.rotation.set(-0.95, side * 0.15, 0);
     fore.add(upper);
     const upLen = 1.5;
-    const upGeo = new T.CylinderGeometry(0.21, 0.19, upLen, rs + 4, 1, true);
+    const upGeo = new T.CylinderGeometry(0.18, 0.168, upLen, rs + 4, 1, true);
     upGeo.rotateX(Math.PI / 2);
     upGeo.translate(0, 0, upLen / 2);
     const upMesh = new T.Mesh(upGeo, mats.sleeveUp);
@@ -1579,8 +1592,8 @@
   function rsHalf(rs) { return Math.max(6, (rs * 0.7) | 0); }
 
   function buildHands(kb) {
-    const sleeveKnit = knitTextures(COLORS.sleeve, 6, 12, 60);
-    const cuffKnit = knitTextures(COLORS.cuff, 8, 3, 61);
+    const sleeveKnit = knitTextures(COLORS.sleeve, 2, 2, 60);
+    const cuffKnit = knitTextures(COLORS.cuff, 3, 1, 61);
     const mats = {
       skin: skinMaterial(),
       nail: phys({
@@ -1594,16 +1607,18 @@
       sleeve: std({
         color: 0xffffff,
         map: sleeveKnit.map,
-        roughness: 0.92,
+        roughness: 1,
+        roughnessMap: sleeveKnit.rough,
         bumpMap: sleeveKnit.bump,
-        bumpScale: 0.42,
+        bumpScale: 0.2,
       }),
       cuff: std({
         color: 0xffffff,
         map: cuffKnit.map,
         roughness: 0.88,
         bumpMap: cuffKnit.bump,
-        bumpScale: 0.46,
+        roughnessMap: cuffKnit.rough,
+        bumpScale: 0.22,
       }),
     };
     mats.sleeveUp = mats.sleeve.clone();
@@ -1749,8 +1764,8 @@
     const cell = IS_MOBILE ? 0.075 : 0.05;
 
     const skinF = M.skin.clone();
-    const trouserWeave = weaveTextures(COLORS.trousers, 12, 12, 17, 0.16);
-    const trouser = std({ color: 0xffffff, map: trouserWeave.map, roughness: 0.9, bumpMap: trouserWeave.bump, bumpScale: 0.28 });
+    const trouserWeave = weaveTextures(COLORS.trousers, 3, 3, 17, 0.1);
+    const trouser = std({ color: 0xffffff, map: trouserWeave.map, roughness: 0.9, bumpMap: trouserWeave.bump, bumpScale: 0.14 });
     const shoe = std({ color: 0x9c968c, roughness: 0.65, bumpMap: noiseTexture(128, 30, 8, 18), bumpScale: 0.08 });
     const frame = phys({ color: 0x1b2028, metalness: 0.7, roughness: 0.38 });
     const chairWeave = weaveTextures(0x232a36, 14, 14, 9, 0.22);
@@ -1767,18 +1782,27 @@
     const clothSdf = (x, y, z) => {
       const dx = x - hip.x, dy = y - hip.y, dz = z - hip.z;
       const ly = dy * cth - dz * sth, lz = dy * sth + dz * cth;
-      let d = sdCone(dx, ly, lz / depthK, 0, 0, 0, 0, L, 0, botR, topR) * depthK;
-      d = smin(d, sdEll(dx, ly, lz, 0, L - 0.12, 0, halfW * 0.9, 0.42, topR * depthK + 0.03), 0.2);
+      const waist = 1 - 0.15 * Math.exp(-Math.pow((ly - L * 0.38) / 0.34, 2));
+      let d = sdCone(dx / waist, ly, lz / depthK, 0, 0, 0, 0, L, 0, botR, topR * 0.95) * depthK * waist;
+      d = smin(d, sdEll(dx, ly, lz, 0, L - 0.12, 0, halfW * 0.86, 0.39, topR * depthK + 0.03), 0.2);
       d = smin(d, sdEll(dx, ly, lz, 0, -0.02, 0, botR * 1.08, 0.38, botR * 0.62), 0.2);
       for (let i = 0; i < 2; i++)
-        d = smin(d, sdCone(x, y, z, sp[i].x, sp[i].y, sp[i].z, ep[i].x, ep[i].y, ep[i].z, 0.22, 0.19), 0.22);
+        d = smin(d, sdCone(x, y, z, sp[i].x, sp[i].y, sp[i].z, ep[i].x, ep[i].y, ep[i].z, 0.19, 0.165), 0.2);
+      const fold = Math.exp(-Math.pow((ly - L * 0.3) / 0.45, 2));
+      d += 0.012 * fold * Math.sin(ly * 17 + Math.sin(dx * 5) * 2.2);
       return d;
     };
+    const torsoMat = M.sleeveUp.clone();
+    ["map", "bumpMap", "roughnessMap"].forEach((slot) => {
+      torsoMat[slot] = M.sleeveUp[slot].clone();
+      torsoMat[slot].repeat.set(2, 2);
+      torsoMat[slot].needsUpdate = true;
+    });
     const cloth = meshFromSDF(
       clothSdf,
       new T.Vector3(-1.7, hip.y - 1.0, 2.55),
       new T.Vector3(1.7, S.y + 0.55, hip.z + 1.0),
-      cell, M.sleeveUp, 0.7, hip.clone()
+      cell, torsoMat, 0.7, hip.clone()
     );
     group.add(cloth);
     const collar = new T.Mesh(new T.TorusGeometry(0.25, 0.07, 10, 24), M.sleeveUp);
@@ -1817,21 +1841,43 @@
     const hairMat = phys({ vertexColors: true, color: 0xffffff, roughness: 0.5, clearcoat: 0.12, clearcoatRoughness: 0.4, metalness: 0, side: T.DoubleSide, envMapIntensity: 0.45 });
     const strands = IS_MOBILE ? 220 : 360, NSEG = 20, DS = 0.16;
     const hr = rng(2026);
-    const hPos = [], hNor = [], hCol = [], hIdx = [];
+    const hPos = [], hNor = [], hCol = [], hIdx = [], hUv = [];
+    const [kc, kg] = makeCanvas(128, 256);
+    const kr = rng(88);
+    kg.lineCap = "round";
+    for (let i = 0; i < 90; i++) {
+      const x0 = i < 55 ? 30 + kr() * 68 : 6 + kr() * 116;
+      const v = (165 + kr() * 90) | 0;
+      kg.strokeStyle = `rgb(${v},${v},${v})`;
+      kg.lineWidth = 1.6 + kr() * 2.4;
+      kg.beginPath();
+      kg.moveTo(x0, 256);
+      kg.bezierCurveTo(x0 + kr() * 14 - 7, 170, x0 + kr() * 14 - 7, 85, x0 + kr() * 18 - 9, kr() * 50);
+      kg.stroke();
+    }
+    const hairTex = srgb(new T.CanvasTexture(kc));
+    hairTex.anisotropy = maxAniso;
+    hairMat.map = hairTex;
+    hairMat.alphaTest = 0.3;
+    hairMat.userData.cut = 0.3;
     const camFace = new T.Vector3(0, 0.35, 1).normalize();
     const palette = [[26, 16, 11], [38, 23, 15], [50, 31, 20], [66, 41, 26], [82, 52, 34]];
     for (let st = 0; st < strands; st++) {
       const cosT = lerp(Math.cos(0.12), Math.cos(1.95), hr());
       const sinT = Math.sqrt(1 - cosT * cosT);
       const phi = lerp(-0.3, Math.PI + 0.3, hr());
+      const fly = st % 5 === 0;
+      const clump = Math.round(phi * 7);
+      const guideX = hp.x + Math.cos(clump / 7) * 0.5;
       const lx = sinT * Math.cos(phi) * 0.445 * 1.02, ly = 1.08 + cosT * 0.6 * 1.02, lz = -0.01 + sinT * Math.sin(phi) * 0.54 * 1.02;
       const p0 = new T.Vector3(hp.x + lx, hp.y + ly * hc + lz * hs, hp.z - ly * hs + lz * hc);
       const pts = [p0.clone()];
       const p = p0.clone();
-      const off0 = 0.035 + hr() * 0.05, phase = hr() * 6.28, wob = 0.01 + hr() * 0.015;
+      const off0 = (fly ? 0.07 : 0.03) + hr() * 0.045, phase = clump * 1.7 + hr() * 0.5, wob = (fly ? 0.022 : 0.009) + hr() * 0.009;
       const minY = 0.95 + hr() * 0.35;
       for (let j = 1; j <= NSEG; j++) {
         p.y -= DS;
+        if (!fly && j > 3) p.x += (guideX - p.x) * 0.06;
         p.x += Math.sin(j * 0.55 + phase) * wob + (p.x - hp.x) * 0.012;
         p.z += Math.cos(j * 0.5 + phase) * wob * 0.5;
         const off = off0 * (1 - 0.4 * (j / NSEG));
@@ -1852,7 +1898,7 @@
       if (n < 4) continue;
       let col = palette[(hr() * palette.length * 0.999) | 0];
       if (hr() < 0.1) col = [98, 62, 40];
-      const wRoot = 0.042 * (0.8 + hr() * 0.4);
+      const wRoot = (fly ? 0.016 : 0.07) * (0.75 + hr() * 0.5);
       const base = hPos.length / 3;
       for (let j = 0; j < n; j++) {
         const a = pts[Math.max(0, j - 1)], b = pts[Math.min(n - 1, j + 1)];
@@ -1862,11 +1908,12 @@
         if (nv.dot(camFace) < 0) nv.negate();
         const u = j / (n - 1);
         const w = wRoot * (1 - 0.5 * u) * (1 - smooth(clamp((u - 0.82) / 0.18, 0, 1)));
-        const shade = (0.84 + 0.3 * u) / 255;
+        const shade = (0.95 + 0.25 * u + 0.4 * Math.exp(-Math.pow((u - 0.24) / 0.09, 2))) / 255;
         for (const sd of [-1, 1]) {
           hPos.push(pts[j].x + sv.x * sd * w, pts[j].y + sv.y * sd * w, pts[j].z + sv.z * sd * w);
           const nn = new T.Vector3().copy(nv).addScaledVector(sv, sd * 0.9).normalize();
           hNor.push(nn.x, nn.y, nn.z);
+          hUv.push((sd + 1) / 2, 1 - u);
           hCol.push(col[0] * shade, col[1] * shade, col[2] * shade);
         }
       }
@@ -1879,6 +1926,7 @@
     hg.setAttribute("position", new T.Float32BufferAttribute(hPos, 3));
     hg.setAttribute("normal", new T.Float32BufferAttribute(hNor, 3));
     hg.setAttribute("color", new T.Float32BufferAttribute(hCol, 3));
+    hg.setAttribute("uv", new T.Float32BufferAttribute(hUv, 2));
     hg.setIndex(hIdx);
     const hair = new T.Mesh(hg, hairMat);
     group.add(hair);
@@ -2448,6 +2496,201 @@
   }
 
   /* ------------------------------------------------------------------
+   * 10b. IPHONE : dos visible, puis retournement et notification
+   * ------------------------------------------------------------------ */
+  function buildPhone() {
+    const W = 0.42, H = 0.86, D = 0.045, X = -1.75, Z = 0.35;
+    const Y0 = 0.022 + D / 2, Y1 = Y0 + 0.025;
+    const phone = new T.Group();
+    phone.position.set(X, Y0, Z);
+    deskGroup.add(phone);
+
+    const titanium = phys({ color: 0x8d8a85, metalness: 0.9, roughness: 0.3 });
+    const backGlass = phys({ color: 0x23272f, metalness: 0.25, roughness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.12 });
+    const lensGlass = phys({ color: 0x05070c, metalness: 0.4, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.2 });
+    const slab = (w, h, d, r, mat, x, y, z) => {
+      const m = new T.Mesh(roundedBox(w, h, d, r).rotateX(-Math.PI / 2), mat);
+      m.position.set(x, y, z);
+      phone.add(m);
+      return m;
+    };
+    slab(W, H, D, 0.07, titanium, 0, 0, 0);
+    slab(W - 0.025, H - 0.025, 0.004, 0.06, backGlass, 0, D / 2, 0);
+    slab(0.19, 0.19, 0.012, 0.05, backGlass, -0.09, D / 2 + 0.006, -0.31);
+    const ringGeo = new T.CylinderGeometry(0.036, 0.036, 0.014, 24);
+    const lensGeo = new T.CylinderGeometry(0.026, 0.026, 0.016, 24);
+    [[-0.13, -0.352], [-0.13, -0.268], [-0.048, -0.31]].forEach(([x, z]) => {
+      const ring = new T.Mesh(ringGeo, titanium);
+      ring.position.set(x, D / 2 + 0.015, z);
+      const lens = new T.Mesh(lensGeo, lensGlass);
+      lens.position.set(x, D / 2 + 0.016, z);
+      phone.add(ring, lens);
+    });
+    shadowed(phone);
+
+    const CW = 512, CH = 1048;
+    const face = (draw, y, opacity) => {
+      const [c, g] = makeCanvas(CW, CH);
+      draw(g);
+      const tex = srgb(new T.CanvasTexture(c));
+      tex.anisotropy = maxAniso;
+      const mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, opacity });
+      const m = new T.Mesh(new T.PlaneGeometry(W - 0.03, H - 0.03).rotateX(Math.PI / 2).rotateY(Math.PI), mat);
+      m.position.y = y;
+      phone.add(m);
+      return m;
+    };
+    const wall = face((g) => {
+      const gr = g.createLinearGradient(0, 0, CW, CH);
+      gr.addColorStop(0, "#1b2b4d");
+      gr.addColorStop(1, "#080a12");
+      g.fillStyle = gr;
+      rr(g, 0, 0, CW, CH, 64);
+      g.fill();
+      g.fillStyle = "#000";
+      rr(g, 181, 22, 150, 42, 21);
+      g.fill();
+    }, -D / 2 - 0.001, 1);
+    wall.material.color.setScalar(0);
+    const note = face((g) => {
+      const UI = '-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif';
+      g.fillStyle = "rgba(44,48,60,0.88)";
+      rr(g, 30, 220, CW - 60, 196, 38);
+      g.fill();
+      g.fillStyle = "#34c759";
+      rr(g, 52, 244, 40, 40, 10);
+      g.fill();
+      g.fillStyle = "#fff";
+      g.beginPath();
+      g.ellipse(72, 263, 13, 11, 0, 0, Math.PI * 2);
+      g.fill();
+      g.textBaseline = "middle";
+      g.font = `700 34px ${UI}`;
+      g.fillText("Numero Inconnu", 106, 265, CW - 160);
+      g.font = `400 30px ${UI}`;
+      let line = "", y = 326;
+      "T'es prêt, ils vont entrer dans ton mode ?".split(" ").forEach((word) => {
+        const next = line ? line + " " + word : word;
+        if (line && g.measureText(next).width > CW - 108) {
+          g.fillText(line, 52, y);
+          line = word;
+          y += 42;
+        } else line = next;
+      });
+      g.fillText(line, 52, y);
+    }, -D / 2 - 0.002, 0);
+
+    const glow = new T.PointLight(0xbcd4ff, 0, 1.5);
+    glow.position.set(X, 0.4, Z);
+    deskGroup.add(glow);
+
+    const [sc, sg] = makeCanvas(128, 256);
+    sg.shadowColor = "rgba(0,0,0,0.75)";
+    sg.shadowBlur = 18;
+    sg.shadowOffsetX = 200;
+    sg.fillRect(-172, 28, 72, 200);
+    const contact = new T.Mesh(
+      new T.PlaneGeometry(W * 1.7, H * 1.25),
+      new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), transparent: true, depthWrite: false })
+    );
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.set(X, 0.0225, Z);
+    deskGroup.add(contact);
+
+    // poses : posé -> basculé (les doigts passent dessous) -> lecture
+    const X_AXIS = new T.Vector3(1, 0, 0), Y_AXIS = new T.Vector3(0, 1, 0);
+    const flat = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI);
+    const tilted = new T.Quaternion().setFromAxisAngle(X_AXIS, -0.45).multiply(flat);
+    const reading = new T.Quaternion().setFromAxisAngle(Y_AXIS, 0.35)
+      .multiply(new T.Quaternion().setFromAxisAngle(X_AXIS, 1.37)).multiply(flat);
+    const pRest = new T.Vector3(X, Y1, Z);
+    const pTilt = new T.Vector3(X, Y1 + 0.2, Z - 0.04);
+    const pRead = new T.Vector3(-0.78, 0.95, 1.55);
+    const GRIP = new T.Vector3(0, -0.095, -0.55); // téléphone vu depuis la main
+
+    const h = hands[0];
+    scene.updateMatrixWorld(true);
+    const elbowRest = h.elbow.getWorldPosition(new T.Vector3());
+    const armPos = h.arm.position.clone();
+    const armQ = h.arm.quaternion.clone();
+    const wristLocal = h.arm.children[1].position.clone();
+    const palmWrist = new T.Vector3(0, 0, 0.25);
+    const wristRest = wristLocal.clone().applyQuaternion(armQ).add(armPos);
+    const restDir = wristRest.clone().sub(elbowRest).normalize();
+    const pPos = new T.Vector3(), pQ = new T.Quaternion(), qHand = new T.Quaternion(), qRest = new T.Quaternion();
+    const wrist = new T.Vector3(), hand = new T.Vector3(), dir = new T.Vector3(), aim = new T.Quaternion(), inv = new T.Quaternion();
+    const curl = [0.04, -0.06, -0.08];
+    const thumbGrip = [-0.75, 0, 0.12];
+    let released = true;
+
+    return {
+      update(k) {
+        const step = (from, len) => smooth(clamp((k - from) / len, 0, 1));
+        const on = step(0.02, 0.08), msg = step(0.08, 0.08);
+        const w = step(0.2, 0.16) - step(0.82, 0.18);
+        const tilt = step(0.35, 0.08) - step(0.78, 0.08);
+        const lift = step(0.43, 0.11) - step(0.66, 0.12);
+        wall.material.color.setScalar(on);
+        note.material.opacity = msg;
+        note.position.z = (1 - msg) * 0.03;
+
+        if (lift > 0) {
+          phone.position.lerpVectors(pTilt, pRead, lift);
+          phone.quaternion.slerpQuaternions(tilted, reading, lift);
+        } else {
+          phone.position.lerpVectors(pRest, pTilt, tilt);
+          phone.quaternion.slerpQuaternions(flat, tilted, tilt);
+        }
+        glow.intensity = (PHYS ? 0.3 : 0.12) * on;
+        glow.position.copy(phone.position).y += 0.3;
+        contact.material.opacity = 1 - tilt;
+
+        h.busy = w > 0;
+        if (w <= 0) {
+          if (!released) {
+            released = true;
+            h.arm.position.x = armPos.x;
+            h.arm.position.z = armPos.z;
+            h.arm.quaternion.copy(armQ);
+            h.hand.position.set(0, 0, 0);
+            h.hand.rotation.set(HAND.pitch, 0, 0);
+          }
+          return;
+        }
+        released = false;
+
+        // pose visée : la main épouse exactement la pose du téléphone
+        pPos.copy(lift > 0 ? phone.position : pTilt);
+        pQ.copy(lift > 0 ? phone.quaternion : tilted);
+        deskGroup.updateMatrixWorld();
+        pPos.applyMatrix4(deskGroup.matrixWorld);
+        pQ.premultiply(deskGroup.quaternion);
+        hand.copy(GRIP).applyQuaternion(pQ).negate().add(pPos);
+        wrist.copy(palmWrist).applyQuaternion(pQ).add(hand);
+
+        // mélange depuis la position de frappe
+        qRest.setFromEuler(h.hand.rotation.set(HAND.pitch, 0, 0)).premultiply(armQ);
+        qHand.slerpQuaternions(qRest, pQ, w);
+        wrist.lerpVectors(wristRest, wrist, w);
+        wrist.y += Math.sin(Math.PI * w) * 0.22;
+
+        // l'avant-bras pivote depuis le coude et se raccorde au poignet
+        dir.copy(wrist).sub(elbowRest).normalize();
+        aim.setFromUnitVectors(restDir, dir);
+        h.arm.quaternion.copy(aim).multiply(armQ);
+        h.arm.position.copy(wristLocal).applyQuaternion(h.arm.quaternion).negate().add(wrist);
+        inv.copy(h.arm.quaternion).invert();
+        h.hand.quaternion.copy(inv).multiply(qHand);
+        h.hand.position.copy(palmWrist).applyQuaternion(qHand).negate().add(wrist).sub(h.arm.position).applyQuaternion(inv);
+
+        const grip = w * (0.35 + 0.65 * (step(0.3, 0.08) - step(0.8, 0.08)));
+        h.fingers.forEach((f) => f.joints.forEach((j, i) => { j.rotation.x = lerp(j.rotation.x, curl[i], grip); }));
+        h.thumb.joints.forEach((j, i) => { j.rotation.x = lerp(j.rotation.x, thumbGrip[i], grip); });
+      },
+    };
+  }
+
+  /* ------------------------------------------------------------------
    * 11. ASSEMBLAGE
    * ------------------------------------------------------------------ */
   const codeScreen = createCodeScreen();
@@ -2458,6 +2701,7 @@
   const character = buildCharacter(hands);
   buildProps();
   buildLamp();
+  const phone = buildPhone();
 
   /* ------------------------------------------------------------------
    * 12. ANIMATION DE FRAPPE
@@ -2467,6 +2711,7 @@
 
   function scheduleTap() {
     const h = hands[Math.random() < 0.5 ? 0 : 1];
+    if (h.busy) return;
     if (Math.random() < 0.06 && !h.thumb.active) {
       h.thumb.active = true;
       h.thumb.phase = 0;
@@ -2576,6 +2821,7 @@
         m.needsUpdate = true;
       }
       m.depthWrite = a > 0.6;
+      if (m.userData.cut) m.alphaTest = m.userData.cut * a;
     });
   }
 
@@ -2662,14 +2908,16 @@
     const t = now / 1000;
 
     cur += (progress() - cur) * (1 - Math.exp(-dt * 5));
-    const e = smooth(cur);
+    const story = clamp((cur - 0.06) / 0.5, 0, 1);
+    const q = cur < 0.06 ? cur : cur < 0.56 ? 0.06 + story * 0.06 : 0.12 + (cur - 0.56) * (0.88 / 0.44);
+    const e = smooth(q);
 
     setCharacterFade(third ? 1 - smooth(clamp((e - 0.12) / 0.3, 0, 1)) : 1);
 
-    const flash = smooth(clamp((cur - 0.66) / 0.2, 0, 1)) * (1 - smooth(clamp((cur - 0.88) / 0.12, 0, 1)));
+    const flash = smooth(clamp((q - 0.66) / 0.2, 0, 1)) * (1 - smooth(clamp((q - 0.88) / 0.12, 0, 1)));
     setFlash(flash);
 
-    const opacity = 1 - clamp((cur - 0.82) / 0.12, 0, 1);
+    const opacity = 1 - clamp((q - 0.82) / 0.12, 0, 1);
     canvas.style.opacity = opacity;
     if (heroText) heroText.style.opacity = Math.max(0, 1 - cur * 3);
     if (opacity <= 0.001) return;
@@ -2680,6 +2928,7 @@
     animateTyping(dt, t);
     keyboard.update(dt);
     codeScreen.update(dt, t);
+    phone.update(story);
 
     monitor.userData.screenMat.color.setScalar(1 + flash * 2.2);
     renderer.toneMappingExposure = EXPOSURE + flash * 0.9;
